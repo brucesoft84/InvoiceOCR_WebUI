@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvoiceOCR WebUI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0d14;
+      --surface: #13161f;
+      --surface2: #1c2030;
+      --border: #252940;
+      --border-hi: #323754;
+      --accent: #7c73ff;
+      --accent2: #4ecca3;
+      --text: #e8eaf6;
+      --text-muted: #7986a8;
+      --danger: #ff6b6b;
+      --warn: #ffd166;
+      --success: #06d6a0;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      --shadow: 0 4px 24px rgba(0,0,0,0.45);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
+      --glow: 0 0 24px rgba(124,115,255,0.12);
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-image:
+        radial-gradient(ellipse 70% 50% at 15% -5%, rgba(124,115,255,0.09) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 35% at 85% 105%, rgba(78,204,163,0.07) 0%, transparent 60%);
+    }
+
+    /* ── Scrollbars ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ── Header ── */
+    header {
+      background: rgba(19,22,31,0.82);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      height: 60px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .logo {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(130deg, var(--accent) 10%, var(--accent2) 90%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      flex-shrink: 0;
+    }
+
+    nav { display: flex; gap: 2px; }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-family: var(--font);
+      font-weight: 500;
+      transition: all 0.15s;
+      letter-spacing: -0.1px;
+    }
+    nav button:hover { background: var(--surface2); color: var(--text); }
+    nav button.active { background: rgba(124,115,255,0.16); color: var(--accent); }
+
+    .api-badge {
+      margin-left: auto;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      background: var(--surface2);
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .api-badge:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── Layout ── */
+    main { flex: 1; padding: 32px; max-width: 1280px; margin: 0 auto; width: 100%; }
+    .tab-panel { display: none; animation: fadeUp 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card + .card { margin-top: 20px; }
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.2px;
+    }
+    .card-title .badge {
+      font-size: 0.63rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .badge-post { background: rgba(79,195,247,0.12); color: #4fc3f7; border: 1px solid rgba(79,195,247,0.22); }
+    .badge-get  { background: rgba(78,204,163,0.12); color: #4ecca3; border: 1px solid rgba(78,204,163,0.22); }
+    .badge-del  { background: rgba(255,107,107,0.12); color: #ff6b6b; border: 1px solid rgba(255,107,107,0.22); }
+    .badge-put  { background: rgba(255,209,102,0.12); color: #ffd166; border: 1px solid rgba(255,209,102,0.22); }
+
+    /* ── Form elements ── */
+    label { font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 6px; font-weight: 500; }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,115,255,0.13);
+    }
+    textarea { resize: vertical; min-height: 120px; font-family: 'Menlo', 'Consolas', monospace; font-size: 0.79rem; }
+    select option { background: var(--surface2); }
+
+    .form-row { margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 700px) { .form-grid { grid-template-columns: 1fr; } }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 20px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 0.875rem;
+      font-family: var(--font);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: -0.15px;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #8b84ff 0%, #6c63ff 100%);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(108,99,255,0.32);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #9e98ff 0%, #7c73ff 100%);
+      box-shadow: 0 4px 18px rgba(108,99,255,0.45);
+      transform: translateY(-1px);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #09edb4 0%, #06d6a0 100%);
+      color: #071a12;
+      box-shadow: 0 2px 10px rgba(6,214,160,0.28);
+    }
+    .btn-success:hover:not(:disabled) {
+      box-shadow: 0 4px 18px rgba(6,214,160,0.4);
+      transform: translateY(-1px);
+    }
+    .btn-danger  { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #e85555; transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border-hi);
+      color: var(--text-muted);
+    }
+    .btn-outline:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(124,115,255,0.07);
+    }
+    .btn-sm { padding: 5px 12px; font-size: 0.775rem; }
+
+    /* ── Drop zone ── */
+    .dropzone {
+      border: 1.5px dashed var(--border-hi);
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      background: rgba(124,115,255,0.02);
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(124,115,255,0.07);
+      box-shadow: 0 0 0 4px rgba(124,115,255,0.08);
+    }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .dropzone-icon { font-size: 2rem; margin-bottom: 10px; }
+    .dropzone-text { font-size: 0.875rem; color: var(--text-muted); line-height: 1.5; }
+    .dropzone-text strong { color: var(--accent); }
+    .dropzone-file { margin-top: 10px; font-size: 0.8rem; color: var(--accent2); font-weight: 600; }
+
+    /* ── Mode toggle ── */
+    .mode-toggle {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      width: fit-content;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .mode-toggle button {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 20px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-family: var(--font);
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .mode-toggle button.active {
+      background: linear-gradient(135deg, #8b84ff 0%, #6c63ff 100%);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(108,99,255,0.3);
+    }
+
+    /* ── Results ── */
+    .result-box {
+      background: #07090f;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      font-family: 'Menlo', 'Consolas', monospace;
+      font-size: 0.78rem;
+      line-height: 1.65;
+      max-height: 500px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result-box .json-key   { color: #9cdcfe; }
+    .result-box .json-str   { color: #ce9178; }
+    .result-box .json-num   { color: #b5cea8; }
+    .result-box .json-bool  { color: #569cd6; }
+    .result-box .json-null  { color: #6a737d; }
+
+    /* ── Alerts ── */
+    .alert {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: 500;
+    }
+    .alert-error   { background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.25); color: #ff8e8e; }
+    .alert-warn    { background: rgba(255,209,102,0.1); border: 1px solid rgba(255,209,102,0.25); color: #ffda66; }
+    .alert-success { background: rgba(6,214,160,0.1);  border: 1px solid rgba(6,214,160,0.25);  color: #4ecca3; }
+    .alert ul { margin: 4px 0 0 16px; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.18);
+      border-top-color: rgba(255,255,255,0.85);
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Template list ── */
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .template-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-top: 2px solid transparent;
+      border-radius: var(--radius);
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .template-card:hover {
+      border-color: var(--accent);
+      border-top-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.35), var(--glow);
+    }
+    .template-card-name { font-weight: 600; margin-bottom: 6px; font-size: 0.9rem; letter-spacing: -0.2px; }
+    .template-card-desc { font-size: 0.79rem; color: var(--text-muted); margin-bottom: 12px; min-height: 36px; line-height: 1.5; }
+    .template-card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .template-card-actions {
+      position: absolute;
+      top: 12px; right: 12px;
+      display: flex;
+      gap: 6px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(124,115,255,0.12);
+      color: var(--accent);
+      border-radius: 20px;
+      padding: 3px 9px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      border: 1px solid rgba(124,115,255,0.2);
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 200;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 20px;
+      overflow-y: auto;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 800px;
+      padding: 28px;
+      position: relative;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5), var(--glow);
+    }
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      padding-right: 40px;
+      letter-spacing: -0.3px;
+    }
+    .modal-close {
+      position: absolute; top: 18px; right: 18px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted); font-size: 0.85rem;
+      cursor: pointer;
+      width: 28px; height: 28px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .modal-close:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    /* ── Examples ── */
+    .example-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .example-item:hover { border-color: var(--border-hi); }
+    .example-header {
+      background: var(--surface2);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .example-body { padding: 14px; display: none; }
+    .example-body.open { display: block; }
+
+    /* ── Tabs inside modal ── */
+    .inner-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .inner-tabs button {
+      background: none; border: none; color: var(--text-muted);
+      padding: 5px 14px; border-radius: 5px;
+      cursor: pointer; font-size: 0.82rem; font-family: var(--font); font-weight: 500;
+    }
+    .inner-tabs button.active { background: var(--surface2); color: var(--accent); }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+    /* ── Schema ── */
+    #schemaResult { white-space: pre-wrap; font-family: 'Menlo', monospace; font-size: 0.78rem; }
+
+    /* ── Loading overlay ── */
+    .loading-overlay {
+      display: none;
+      position: absolute; inset: 0;
+      background: rgba(11,13,20,0.82);
+      border-radius: var(--radius);
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 10;
+      backdrop-filter: blur(3px);
+    }
+    .loading-overlay.show { display: flex; }
+    .loading-overlay .spinner { width: 32px; height: 32px; border-width: 3px; }
+    .loading-overlay span { font-size: 0.83rem; color: var(--text-muted); }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+
+    .section-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      float: right;
+      font-size: 0.73rem;
+      padding: 3px 10px;
+      margin-top: -4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 52px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .icon { font-size: 2.4rem; margin-bottom: 12px; opacity: 0.6; }
+    .empty-state p { font-size: 0.875rem; }
+
+    /* ── Connection status ── */
+    .conn-status {
+      font-size: 0.8rem;
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      margin-top: 10px;
+      display: none;
+      font-weight: 500;
+    }
+    .conn-status.show { display: block; }
+    .conn-ok   { background: rgba(6,214,160,0.1);  border: 1px solid rgba(6,214,160,0.25);  color: var(--success); }
+    .conn-fail { background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.25); color: var(--danger); }
+
+    .api-url-row { display: flex; gap: 8px; align-items: center; }
+    .api-url-row input { flex: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">InvoiceOCR</div>
+  <nav>
+    <button class="active" onclick="switchTab('invoice')">Invoice Extraction</button>
+    <button onclick="switchTab('templates')">Templates</button>
+    <button onclick="switchTab('schema')">Schema</button>
+  </nav>
+  <div class="api-badge" id="apiBadge" onclick="openApiConfig()" title="Click to configure API URL">
+    ⚙ API: <span id="apiBadgeUrl">localhost:5001</span>
+  </div>
+</header>
+
+<!-- ══════════════════ API CONFIG MODAL ══════════════════ -->
+<div class="modal-overlay" id="apiConfigModal">
+  <div class="modal" style="max-width:480px">
+    <button class="modal-close" onclick="closeApiConfig()">✕</button>
+    <div class="modal-title">API Configuration</div>
+    <div class="form-row">
+      <label>API Base URL</label>
+      <div class="api-url-row">
+        <input type="text" id="apiUrlInput" placeholder="http://localhost:5001"
+               onkeydown="if(event.key==='Enter') saveApiUrl()"/>
+        <button class="btn btn-outline btn-sm" onclick="testApiConnection()">Test</button>
+      </div>
+    </div>
+    <div class="conn-status" id="connStatus"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn btn-primary" onclick="saveApiUrl()">Save</button>
+      <button class="btn btn-outline" onclick="resetApiUrl()">Use Proxy (Recommended)</button>
+    </div>
+    <p style="font-size:0.75rem;color:var(--text-muted);margin-top:14px;line-height:1.6">
+      <strong style="color:var(--accent2)">Proxy mode (recommended):</strong>
+      Leave empty — <code>server.py</code> forwards all requests to
+      <code id="proxyBackendHint" style="color:var(--accent2)">…</code>.
+      No CORS issues.<br><br>
+      <strong style="color:var(--warn)">⚠ Direct mode:</strong>
+      Only works if the backend has CORS headers. Browsers will block cross-origin requests otherwise.
+    </p>
+  </div>
+</div>
+
+<main>
+
+  <!-- ══════════════════ INVOICE TAB ══════════════════ -->
+  <div id="tab-invoice" class="tab-panel active">
+
+    <div class="mode-toggle">
+      <button class="active" onclick="setMode('ocr')">OCR (Tesseract)</button>
+      <button onclick="setMode('llm')">LLM Extract</button>
+    </div>
+
+    <div class="two-col">
+      <!-- Left: Upload -->
+      <div>
+        <div class="card" style="position:relative">
+          <div class="loading-overlay" id="invoiceLoading">
+            <div class="spinner"></div>
+            <span style="font-size:0.85rem;color:var(--text-muted)">Processing invoice…</span>
+          </div>
+          <div class="card-title">
+            <span id="modeLabel">OCR Extraction</span>
+            <span class="badge badge-post">POST</span>
+          </div>
+
+          <div class="form-row">
+            <label>Upload Invoice (PDF or Image)</label>
+            <div class="dropzone" id="invoiceDropzone">
+              <input type="file" id="invoiceFile" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.webp"
+                     onchange="onFileSelect(this,'invoiceDropzone','invoiceFileName')"/>
+              <div class="dropzone-icon">📄</div>
+              <div class="dropzone-text">Drag & drop or <strong>click to browse</strong></div>
+              <div class="dropzone-file" id="invoiceFileName"></div>
+            </div>
+          </div>
+
+          <div class="form-row" id="templateRow" style="display:none">
+            <label>Template (optional)</label>
+            <select id="invoiceTemplate">
+              <option value="">— None (generic) —</option>
+            </select>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:4px">
+            <button class="btn btn-primary" onclick="extractInvoice()" id="extractBtn">
+              Extract Invoice
+            </button>
+            <button class="btn btn-outline" onclick="clearInvoice()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Results -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            Result
+            <button class="btn btn-outline btn-sm copy-btn" onclick="copyResult()">Copy</button>
+          </div>
+          <div id="invoiceAlerts"></div>
+          <div class="result-box" id="invoiceResult" style="min-height:200px">
+            <span style="color:var(--text-muted)">Result will appear here after extraction…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ TEMPLATES TAB ══════════════════ -->
+  <div id="tab-templates" class="tab-panel">
+
+    <div class="two-col">
+
+      <!-- Left: Create -->
+      <div>
+        <div class="card" style="position:relative">
+          <div class="loading-overlay" id="templateCreateLoading">
+            <div class="spinner"></div>
+            <span style="font-size:0.85rem;color:var(--text-muted)">Creating template…</span>
+          </div>
+          <div class="card-title">Create Template <span class="badge badge-post">POST</span></div>
+          <div id="createAlerts"></div>
+          <div class="form-row">
+            <label>Name *</label>
+            <input type="text" id="tplName" placeholder="e.g. VNPT Invoice 2024"/>
+          </div>
+          <div class="form-row">
+            <label>Description</label>
+            <input type="text" id="tplDesc" placeholder="Optional description"/>
+          </div>
+          <div class="form-row">
+            <label>Example Files (PDF/images)</label>
+            <div class="dropzone" id="tplDropzone">
+              <input type="file" id="tplFiles" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.webp"
+                     multiple onchange="onFileSelect(this,'tplDropzone','tplFileNames',true)"/>
+              <div class="dropzone-icon">🗂</div>
+              <div class="dropzone-text">Drag & drop or <strong>click to browse</strong><br><small>Multiple files supported</small></div>
+              <div class="dropzone-file" id="tplFileNames"></div>
+            </div>
+          </div>
+          <button class="btn btn-success" onclick="createTemplate()">Create Template</button>
+        </div>
+      </div>
+
+      <!-- Right: List -->
+      <div>
+        <div class="card">
+          <div class="card-title" style="justify-content:space-between">
+            <span>Templates <span class="badge badge-get">GET</span></span>
+            <button class="btn btn-outline btn-sm" onclick="loadTemplates()">↻ Refresh</button>
+          </div>
+          <div id="templateListAlerts"></div>
+          <div id="templateList">
+            <div class="empty-state">
+              <div class="icon">📂</div>
+              <p>Loading templates…</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ SCHEMA TAB ══════════════════ -->
+  <div id="tab-schema" class="tab-panel">
+    <div class="card" style="position:relative">
+      <div class="loading-overlay" id="schemaLoading">
+        <div class="spinner"></div>
+        <span style="font-size:0.85rem;color:var(--text-muted)">Loading schema…</span>
+      </div>
+      <div class="card-title">Invoice Schema <span class="badge badge-get">GET</span></div>
+      <p style="font-size:0.83rem;color:var(--text-muted);margin-bottom:16px">
+        Endpoint: <code style="color:var(--accent2)">GET /api/Invoice/schema</code>
+      </p>
+      <div style="display:flex;gap:10px;margin-bottom:16px">
+        <button class="btn btn-primary" onclick="loadSchema()">Load Schema</button>
+        <button class="btn btn-outline btn-sm copy-btn" style="float:none" onclick="copySchema()">Copy</button>
+      </div>
+      <div id="schemaAlerts"></div>
+      <div class="result-box" id="schemaResult">
+        <span style="color:var(--text-muted)">Click "Load Schema" to fetch the invoice JSON schema…</span>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ══════════════════ TEMPLATE DETAIL MODAL ══════════════════ -->
+<div class="modal-overlay" id="tplModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Template Detail</div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<!-- ══════════════════ EDIT JSON MODAL ══════════════════ -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeEditModal()">✕</button>
+    <div class="modal-title">Edit Example JSON</div>
+    <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px" id="editModalMeta"></p>
+    <div id="editAlerts"></div>
+    <div class="form-row">
+      <label>JSON Content</label>
+      <textarea id="editJsonContent" style="min-height:300px"></textarea>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button class="btn btn-primary" id="saveJsonBtn" onclick="saveExampleJson()">Save JSON</button>
+      <button class="btn btn-outline" onclick="closeEditModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── API URL (persisted) ──
+  const API_STORAGE_KEY = 'invoiceocr_api_url';
+  // Browsers block direct cross-origin requests (CORS). If an absolute URL is
+  // stored, clear it and fall back to proxy mode (relative URLs via server.py).
+  let _stored = localStorage.getItem(API_STORAGE_KEY) ?? '';
+  if (/^https?:\/\//i.test(_stored)) {
+    _stored = '';
+    localStorage.removeItem(API_STORAGE_KEY);
+  }
+  let API = _stored;
+
+  let PROXY_BACKEND = '';
+
+  async function loadProxyInfo() {
+    try {
+      const res = await fetch('/proxy-info');
+      if (res.ok) {
+        const data = await res.json();
+        PROXY_BACKEND = data.backend || '';
+      }
+    } catch (_) {}
+    updateApiBadge();
+  }
+
+  function updateApiBadge() {
+    let display;
+    if (API) {
+      display = API.replace(/^https?:\/\//, '');
+    } else {
+      display = PROXY_BACKEND
+        ? 'proxy → ' + PROXY_BACKEND.replace(/^https?:\/\//, '')
+        : 'proxy';
+    }
+    document.getElementById('apiBadgeUrl').textContent = display;
+  }
+
+  function openApiConfig() {
+    document.getElementById('apiUrlInput').value = API;
+    document.getElementById('connStatus').className = 'conn-status';
+    const hint = document.getElementById('proxyBackendHint');
+    if (hint) hint.textContent = PROXY_BACKEND || 'configured backend';
+    document.getElementById('apiConfigModal').classList.add('open');
+    setTimeout(() => document.getElementById('apiUrlInput').focus(), 50);
+  }
+
+  function closeApiConfig() {
+    document.getElementById('apiConfigModal').classList.remove('open');
+  }
+
+  function saveApiUrl() {
+    const val = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+    API = val;
+    localStorage.setItem(API_STORAGE_KEY, val);
+    updateApiBadge();
+    closeApiConfig();
+  }
+
+  function resetApiUrl() {
+    API = '';
+    localStorage.removeItem(API_STORAGE_KEY);
+    document.getElementById('apiUrlInput').value = '';
+    document.getElementById('connStatus').className = 'conn-status';
+    updateApiBadge();
+    closeApiConfig();
+  }
+
+  async function testApiConnection() {
+    const url = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+    const status = document.getElementById('connStatus');
+    status.className = 'conn-status show conn-fail';
+    status.textContent = 'Testing…';
+    try {
+      const res = await fetch(`${url}/api/Template`, { signal: AbortSignal.timeout(5000) });
+      if (res.ok) {
+        status.className = 'conn-status show conn-ok';
+        status.textContent = `✓ Connected  (HTTP ${res.status})`;
+      } else {
+        status.className = 'conn-status show conn-fail';
+        status.textContent = `✕ Server responded with HTTP ${res.status}`;
+      }
+    } catch (err) {
+      status.className = 'conn-status show conn-fail';
+      status.textContent = `✕ ${err.name === 'TimeoutError' ? 'Connection timed out' : err.message}`;
+    }
+  }
+
+  document.getElementById('apiConfigModal').addEventListener('click', e => {
+    if (e.target === document.getElementById('apiConfigModal')) closeApiConfig();
+  });
+
+  // ── State ──
+  let currentMode = 'ocr';
+  let editState = null; // { templateId, index }
+  let currentInvoiceResult = null;
+  let currentSchemaResult = null;
+
+  // ── Tab switching ──
+  function switchTab(name) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    document.querySelectorAll('nav button')[['invoice','templates','schema'].indexOf(name)].classList.add('active');
+    if (name === 'templates') loadTemplates();
+    if (name === 'schema') { /* user triggers manually */ }
+  }
+
+  // ── OCR mode ──
+  function setMode(m) {
+    currentMode = m;
+    document.querySelectorAll('.mode-toggle button').forEach((b, i) => {
+      b.classList.toggle('active', (m === 'ocr' ? i === 0 : i === 1));
+    });
+    document.getElementById('templateRow').style.display = m === 'llm' ? 'block' : 'none';
+    document.getElementById('modeLabel').textContent = m === 'ocr' ? 'OCR Extraction' : 'LLM Extraction';
+    if (m === 'llm') loadTemplateOptions();
+  }
+
+  // ── File select ──
+  function onFileSelect(input, dropzoneId, labelId, multi = false) {
+    const files = input.files;
+    if (!files.length) return;
+    const label = document.getElementById(labelId);
+    if (multi) {
+      label.textContent = Array.from(files).map(f => f.name).join(', ');
+    } else {
+      label.textContent = files[0].name;
+    }
+    const dz = document.getElementById(dropzoneId);
+    dz.style.borderColor = 'var(--accent2)';
+  }
+
+  // Drag & drop support
+  document.querySelectorAll('.dropzone').forEach(dz => {
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('dragover');
+      const input = dz.querySelector('input[type="file"]');
+      if (e.dataTransfer.files.length) {
+        // Transfer files to input
+        const dt = new DataTransfer();
+        Array.from(e.dataTransfer.files).forEach(f => dt.items.add(f));
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change'));
+      }
+    });
+  });
+
+  // ── Extract Invoice ──
+  async function extractInvoice() {
+    const fileInput = document.getElementById('invoiceFile');
+    if (!fileInput.files.length) {
+      showAlerts('invoiceAlerts', [{ type: 'error', msg: 'Please select a file first.' }]);
+      return;
+    }
+    const btn = document.getElementById('extractBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Processing…';
+    showLoading('invoiceLoading', true);
+    clearAlerts('invoiceAlerts');
+
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+
+    let url = `${API}/api/Invoice/extract`;
+    if (currentMode === 'llm') {
+      const tplId = document.getElementById('invoiceTemplate').value;
+      url = `${API}/api/Invoice/extract-llm${tplId ? '?templateId=' + encodeURIComponent(tplId) : ''}`;
+    }
+
+    try {
+      const res = await fetch(url, { method: 'POST', body: fd });
+      const data = await res.json();
+      currentInvoiceResult = data;
+
+      if (!res.ok) {
+        const errs = data.errors || [data.message || 'Unknown error'];
+        showAlerts('invoiceAlerts', errs.map(e => ({ type: 'error', msg: e })));
+        document.getElementById('invoiceResult').innerHTML = syntaxHighlight(data);
+      } else {
+        const alerts = [];
+        if (data.warnings?.length) data.warnings.forEach(w => alerts.push({ type: 'warn', msg: w }));
+        if (data.errors?.length)   data.errors.forEach(e => alerts.push({ type: 'error', msg: e }));
+        if (alerts.length) showAlerts('invoiceAlerts', alerts);
+        document.getElementById('invoiceResult').innerHTML = syntaxHighlight(data.invoice ?? data);
+      }
+    } catch (err) {
+      showAlerts('invoiceAlerts', [{ type: 'error', msg: 'Network error: ' + err.message }]);
+      document.getElementById('invoiceResult').innerHTML = '<span style="color:var(--danger)">Request failed.</span>';
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Extract Invoice';
+      showLoading('invoiceLoading', false);
+    }
+  }
+
+  function clearInvoice() {
+    document.getElementById('invoiceFile').value = '';
+    document.getElementById('invoiceFileName').textContent = '';
+    document.getElementById('invoiceDropzone').style.borderColor = '';
+    document.getElementById('invoiceResult').innerHTML = '<span style="color:var(--text-muted)">Result will appear here after extraction…</span>';
+    clearAlerts('invoiceAlerts');
+    currentInvoiceResult = null;
+  }
+
+  function copyResult() {
+    const text = document.getElementById('invoiceResult').textContent;
+    navigator.clipboard.writeText(text).then(() => alert('Copied!'));
+  }
+
+  // ── Templates ──
+  async function loadTemplates() {
+    document.getElementById('templateList').innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)"><span class="spinner" style="width:28px;height:28px;border-width:3px;border-top-color:var(--accent);display:inline-block"></span></div>';
+    clearAlerts('templateListAlerts');
+    try {
+      const res = await fetch(`${API}/api/Template`);
+      const data = await res.json();
+      renderTemplateList(data);
+    } catch (err) {
+      showAlerts('templateListAlerts', [{ type: 'error', msg: 'Failed to load templates: ' + err.message }]);
+      document.getElementById('templateList').innerHTML = '';
+    }
+  }
+
+  function renderTemplateList(list) {
+    const container = document.getElementById('templateList');
+    if (!list.length) {
+      container.innerHTML = `<div class="empty-state"><div class="icon">📂</div><p>No templates yet. Create one on the left.</p></div>`;
+      return;
+    }
+    container.innerHTML = `<div class="template-grid">${list.map(t => `
+      <div class="template-card" onclick="openTemplate('${t.id}')">
+        <div class="template-card-actions">
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteTemplate('${t.id}','${escHtml(t.name)}')">Delete</button>
+        </div>
+        <div class="template-card-name">${escHtml(t.name)}</div>
+        <div class="template-card-desc">${escHtml(t.description || '—')}</div>
+        <div class="template-card-meta">
+          <span class="pill">📎 ${t.exampleCount} example${t.exampleCount !== 1 ? 's' : ''}</span>
+          <span>${formatDate(t.createdAt)}</span>
+        </div>
+      </div>
+    `).join('')}</div>`;
+  }
+
+  async function loadTemplateOptions() {
+    try {
+      const res = await fetch(`${API}/api/Template`);
+      const data = await res.json();
+      const sel = document.getElementById('invoiceTemplate');
+      sel.innerHTML = '<option value="">— None (generic) —</option>' +
+        data.map(t => `<option value="${escHtml(t.id)}">${escHtml(t.name)}</option>`).join('');
+    } catch (_) {}
+  }
+
+  async function createTemplate() {
+    const name = document.getElementById('tplName').value.trim();
+    if (!name) { showAlerts('createAlerts', [{ type: 'error', msg: 'Name is required.' }]); return; }
+    clearAlerts('createAlerts');
+    showLoading('templateCreateLoading', true);
+
+    const fd = new FormData();
+    fd.append('name', name);
+    const desc = document.getElementById('tplDesc').value.trim();
+    if (desc) fd.append('description', desc);
+    const files = document.getElementById('tplFiles').files;
+    Array.from(files).forEach(f => fd.append('files', f));
+
+    try {
+      const res = await fetch(`${API}/api/Template`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        const errs = data.errors || [data.message || 'Error'];
+        showAlerts('createAlerts', errs.map(e => ({ type: 'error', msg: e })));
+      } else {
+        showAlerts('createAlerts', [{ type: 'success', msg: `Template "${data.name}" created successfully!` }]);
+        document.getElementById('tplName').value = '';
+        document.getElementById('tplDesc').value = '';
+        document.getElementById('tplFiles').value = '';
+        document.getElementById('tplFileNames').textContent = '';
+        document.getElementById('tplDropzone').style.borderColor = '';
+        loadTemplates();
+      }
+    } catch (err) {
+      showAlerts('createAlerts', [{ type: 'error', msg: 'Network error: ' + err.message }]);
+    } finally {
+      showLoading('templateCreateLoading', false);
+    }
+  }
+
+  async function deleteTemplate(id, name) {
+    if (!confirm(`Delete template "${name}"? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`${API}/api/Template/${id}`, { method: 'DELETE' });
+      if (res.status === 204 || res.ok) {
+        loadTemplates();
+      } else {
+        const data = await res.json();
+        alert(data.message || 'Failed to delete template.');
+      }
+    } catch (err) {
+      alert('Network error: ' + err.message);
+    }
+  }
+
+  async function openTemplate(id) {
+    document.getElementById('modalTitle').textContent = 'Loading…';
+    document.getElementById('modalContent').innerHTML = '<div style="text-align:center;padding:40px"><span class="spinner" style="display:inline-block;width:28px;height:28px;border-width:3px;border-top-color:var(--accent)"></span></div>';
+    document.getElementById('tplModal').classList.add('open');
+
+    try {
+      const res = await fetch(`${API}/api/Template/${id}`);
+      const data = await res.json();
+      renderTemplateDetail(data);
+    } catch (err) {
+      document.getElementById('modalContent').innerHTML = `<div class="alert alert-error">Failed to load: ${err.message}</div>`;
+    }
+  }
+
+  function renderTemplateDetail(t) {
+    document.getElementById('modalTitle').textContent = t.name;
+    const examples = t.examples || [];
+    document.getElementById('modalContent').innerHTML = `
+      <p style="color:var(--text-muted);font-size:0.83rem;margin-bottom:4px">${escHtml(t.description || '')}</p>
+      <p style="color:var(--text-muted);font-size:0.75rem;margin-bottom:20px">ID: <code style="color:var(--accent2)">${t.id}</code> &nbsp;·&nbsp; Created: ${formatDate(t.createdAt)}</p>
+      <hr class="divider"/>
+      <div class="section-label">${examples.length} Example${examples.length !== 1 ? 's' : ''}</div>
+      ${examples.length === 0 ? '<div class="empty-state" style="padding:30px"><div class="icon">📄</div><p>No examples.</p></div>' :
+        examples.map(ex => `
+          <div class="example-item">
+            <div class="example-header">
+              <span>
+                <strong>#${ex.index}</strong> &nbsp; ${escHtml(ex.fileName || 'Unnamed')}
+                &nbsp; ${ex.isVision ? '<span class="pill">Vision</span>' : ''}
+              </span>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-outline btn-sm" onclick="toggleExample(this)">▼ Preview JSON</button>
+                <button class="btn btn-outline btn-sm" onclick="openEditJson('${t.id}', ${ex.index}, ${JSON.stringify(JSON.stringify(ex.previewJson || ''))})">Edit JSON</button>
+              </div>
+            </div>
+            <div class="example-body">
+              <div class="result-box" style="max-height:250px">${ex.previewJson ? syntaxHighlight(tryParseJson(ex.previewJson)) : '<span style="color:var(--text-muted)">No JSON preview.</span>'}</div>
+            </div>
+          </div>
+        `).join('')
+      }
+    `;
+  }
+
+  function toggleExample(btn) {
+    const body = btn.closest('.example-item').querySelector('.example-body');
+    body.classList.toggle('open');
+    btn.textContent = body.classList.contains('open') ? '▲ Hide JSON' : '▼ Preview JSON';
+  }
+
+  function openEditJson(templateId, index, jsonStr) {
+    editState = { templateId, index };
+    document.getElementById('editModalMeta').textContent = `Template: ${templateId}  ·  Example #${index}`;
+    document.getElementById('editJsonContent').value = tryFormatJson(jsonStr ? JSON.parse(jsonStr) : '');
+    clearAlerts('editAlerts');
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  async function saveExampleJson() {
+    if (!editState) return;
+    clearAlerts('editAlerts');
+    const raw = document.getElementById('editJsonContent').value.trim();
+    // Validate JSON
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) {
+      showAlerts('editAlerts', [{ type: 'error', msg: 'Invalid JSON: ' + e.message }]);
+      return;
+    }
+    const btn = document.getElementById('saveJsonBtn');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const res = await fetch(`${API}/api/Template/${editState.templateId}/examples/${editState.index}/json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(JSON.stringify(parsed)), // API expects string body
+      });
+      if (res.ok) {
+        showAlerts('editAlerts', [{ type: 'success', msg: 'JSON saved successfully.' }]);
+        // Refresh modal
+        setTimeout(() => { closeEditModal(); openTemplate(editState.templateId); }, 800);
+      } else {
+        const data = await res.json();
+        showAlerts('editAlerts', (data.errors || [data.message || 'Error']).map(e => ({ type: 'error', msg: e })));
+      }
+    } catch (err) {
+      showAlerts('editAlerts', [{ type: 'error', msg: 'Network error: ' + err.message }]);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save JSON';
+    }
+  }
+
+  // ── Schema ──
+  async function loadSchema() {
+    clearAlerts('schemaAlerts');
+    showLoading('schemaLoading', true);
+    try {
+      const res = await fetch(`${API}/api/Invoice/schema`);
+      const data = await res.json();
+      currentSchemaResult = data;
+      document.getElementById('schemaResult').innerHTML = syntaxHighlight(data);
+    } catch (err) {
+      showAlerts('schemaAlerts', [{ type: 'error', msg: 'Failed to load schema: ' + err.message }]);
+    } finally {
+      showLoading('schemaLoading', false);
+    }
+  }
+
+  function copySchema() {
+    const text = document.getElementById('schemaResult').textContent;
+    navigator.clipboard.writeText(text).then(() => alert('Copied!'));
+  }
+
+  // ── Modal helpers ──
+  function closeModal()     { document.getElementById('tplModal').classList.remove('open'); }
+  function closeEditModal() { document.getElementById('editModal').classList.remove('open'); }
+  document.getElementById('tplModal').addEventListener('click', e => { if (e.target === document.getElementById('tplModal')) closeModal(); });
+  document.getElementById('editModal').addEventListener('click', e => { if (e.target === document.getElementById('editModal')) closeEditModal(); });
+
+  // ── Utilities ──
+  function showLoading(id, show) {
+    document.getElementById(id).classList.toggle('show', show);
+  }
+
+  function showAlerts(containerId, alerts) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = alerts.map(a => `
+      <div class="alert alert-${a.type === 'error' ? 'error' : a.type === 'warn' ? 'warn' : 'success'}">
+        ${a.type === 'error' ? '✕' : a.type === 'warn' ? '⚠' : '✓'} ${escHtml(a.msg)}
+      </div>
+    `).join('');
+  }
+
+  function clearAlerts(id) { document.getElementById(id).innerHTML = ''; }
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function tryParseJson(s) {
+    try { return JSON.parse(s); } catch { return s; }
+  }
+
+  function tryFormatJson(v) {
+    if (typeof v === 'string') { try { return JSON.stringify(JSON.parse(v), null, 2); } catch { return v; } }
+    try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+  }
+
+  function syntaxHighlight(obj) {
+    const json = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, match => {
+      let cls = 'json-num';
+      if (/^"/.test(match)) {
+        if (/:$/.test(match)) cls = 'json-key';
+        else cls = 'json-str';
+      } else if (/true|false/.test(match)) cls = 'json-bool';
+      else if (/null/.test(match)) cls = 'json-null';
+      return `<span class="${cls}">${escHtml(match)}</span>`;
+    });
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+  }
+
+  // ── Init ──
+  loadProxyInfo();
+  loadTemplates();
+</script>
+</body>
+</html>
